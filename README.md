@@ -1,5 +1,7 @@
 # Đồ án cuối kỳ Track C — Sinh viên 3
 
+[![Windows và Linux CI](https://github.com/lehthai22072005-collab/Distributed_System/actions/workflows/verify.yml/badge.svg)](https://github.com/lehthai22072005-collab/Distributed_System/actions/workflows/verify.yml)
+
 ## Chạy bằng Docker — dành cho giảng viên tải source
 
 Chỉ cần **Docker Engine + Docker Compose** hoặc **Docker Desktop đang chạy** (Linux containers). Không cần cài Python, pip hay thư viện trên máy chấm. Lần đầu cần Internet để tải image Python.
@@ -69,10 +71,10 @@ Tài liệu chính thức: [Docker Compose networking](https://docs.docker.com/c
 
 ## Chạy Python trực tiếp — tùy chọn, không dùng Docker
 
-Máy đã có **Python 3.12.3** qua lệnh `python3`. Lệnh `python` chưa được cài/ánh xạ, nên `python final_trackC_student3.py` không chạy. Không cần cài lại Python, pip, Flask hay database để chạy bản demo này: code chỉ dùng thư viện chuẩn.
+Nếu chạy trực tiếp, cần **Python 3.12**; code chỉ dùng thư viện chuẩn, không cần pip, Flask hay database. Linux thường dùng lệnh `python3`; Windows có thể dùng `py -3.12` hoặc `python` nếu đã thêm Python vào PATH. Cách chạy Docker phía trên không cần Python trên máy host.
 
 ```bash
-cd /home/thaidz/Projects/Distributed_System
+cd Distributed_System
 python3 final_trackC_student3.py
 ```
 
@@ -115,6 +117,11 @@ Distributed_System/
 │   ├── mock_cluster.py       # Mock Primary + 2 Replica, lag/offline/catch-up
 │   ├── demo_scenarios.py     # Ba tình huống demo RYW / MR / Failover
 │   └── __init__.py
+├── .github/workflows/
+│   └── verify.yml            # CI: Python Windows/Linux và Docker thật
+├── tests/
+│   ├── test_proxy.py         # 12 kiểm thử hồi quy backend/HTTP
+│   └── check_docker_launchers.py # Kiểm tra mock/real/stop và TCP failover
 ├── frontend/
 │   └── index.html            # Toàn bộ giao diện HTML + CSS + JavaScript
 └── README.md                 # Cách chạy, bản đồ code và giải thích đề
@@ -319,4 +326,31 @@ Nếu Primary restart/election, SV1/SV2 phải giữ version tăng bền vững 
 
 ### Kiểm tra các tiện ích Windows
 
-Đã kiểm tra file BAT dùng CRLF, không BOM, đường dẫn được đặt trong dấu nháy và các nhãn xử lý lỗi tồn tại. Đã thực thi các lệnh Docker trích nguyên từ BAT trên Linux: build/start mock, ba demo qua HTTP, chuyển real, healthcheck, đọc port publish và down/dọn container của riêng dự án. File `open_localhost.html` đã được mở bằng Chromium từ đường dẫn local và chuyển đến dashboard Docker ở localhost:8090. Máy kiểm tra là Linux, chưa thực thi trực tiếp BAT bằng Windows CMD.
+Đã thực thi **cả ba BAT trực tiếp bằng Windows CMD trên GitHub Actions Windows Server 2025**, dùng Docker Engine Linux thật chạy trong WSL2. [Lượt kiểm tra đạt ngày 01/12/2026](https://github.com/lehthai22072005-collab/Distributed_System/actions/runs/46612943309) chạy source commit `56b4bc1` và có cả bốn job đạt:
+
+- 12 kiểm thử Python trên Windows; 12 kiểm thử tương tự trên Ubuntu.
+- Docker end-to-end trên Ubuntu.
+- Windows CMD chạy `run_mock.bat`, `run_real.bat`, `stop_docker.bat` từ source có đường dẫn chứa khoảng trắng. Mock chạy đủ ba demo; real dùng storage fixture độc lập qua TCP, PUT/GET/DELETE và đọc từ Replica 2 sau khi Replica 1 bị ngắt. Sau cùng BAT stop dọn container/network thành công.
+
+Các BAT giữ CRLF, không BOM. File `open_localhost.html` đã được kiểm tra mở bằng Chromium từ đường dẫn local và chuyển đến dashboard Docker ở localhost:8090 trên Linux. CI Windows bỏ thao tác mở cửa sổ trình duyệt và chờ nhấn phím để chạy tự động; chưa kiểm thử thao tác nhấp đúp hay giao diện Docker Desktop trên Windows 10/11. Đây là kiểm tra Windows CMD + WSL2 + Docker thật, chưa phải kiểm tra ghép với code thật của SV1/SV2.
+
+
+### Tự chạy kiểm thử
+
+Nếu đã cài Python 3.12, chạy 12 kiểm thử hồi quy (không cần thư viện ngoài):
+
+```bash
+python -B -m unittest discover -s tests -p test_proxy.py -v
+```
+
+Trên Linux, dùng `python3` nếu không có lệnh `python`.
+
+Kiểm tra Docker từ đầu đến cuối trên Windows, khi Docker Engine Linux đã sẵn sàng:
+
+```bat
+python -B tests/check_docker_launchers.py --windows-bat
+```
+
+Trên Linux, bỏ `--windows-bat`. Script tạo bản source tạm trong đường dẫn có khoảng trắng, dùng port riêng, build/chạy mock, thử ba demo, đổi sang external kết nối storage fixture riêng qua TCP, thử PUT/GET/DELETE và ngắt Replica 1 để kiểm tra chuyển Replica 2, rồi dừng/dọn container của bài test. Đây là fixture kiểm thử, không thay thế code SV1/SV2. Windows thực thi trực tiếp cả ba BAT bằng CMD; Linux chạy các lệnh Compose trích từ BAT.
+
+CI chỉ đặt `TRACKC_NONINTERACTIVE=1` và `TRACKC_NO_BROWSER=1` để bỏ thao tác chờ nhấn phím/mở cửa sổ trình duyệt. Docker Engine, build image, container, HTTP và TCP vẫn chạy thật. Người dùng nhấp đúp BAT bình thường không cần đặt các biến này.
