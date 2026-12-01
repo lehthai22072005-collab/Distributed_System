@@ -80,8 +80,8 @@ def main():
         checkout = Path(directory) / 'Project With Spaces'
         shutil.copytree(ROOT, checkout, ignore=shutil.ignore_patterns('.git', '__pycache__', '.venv', 'artifacts'))
 
-        def command(argv, check=True):
-            result = subprocess.run(argv, cwd=checkout, env=env, text=True,
+        def command(argv, check=True, input=None):
+            result = subprocess.run(argv, cwd=checkout, env=env, text=True, input=input,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace', timeout=360)
             print(result.stdout, end='', flush=True)
             if check and result.returncode:
@@ -132,14 +132,25 @@ def main():
             for key, port in [('PRIMARY_ADDR', 9000), ('REPLICA1_ADDR', 9001), ('REPLICA2_ADDR', 9002)]:
                 env[key] = f'{fixture_name}:{port}'
             launcher('run_real.bat')
-            assert http(url, '/api/state')['mode'] == 'external'
+            external_state = http(url, '/api/state')
+            print('External endpoints: ' + json.dumps(external_state['addresses']), flush=True)
+            assert external_state['mode'] == 'external'
+            assert external_state['addresses']['r1'] == env['REPLICA1_ADDR'], external_state['addresses']
+            assert external_state['addresses']['r2'] == env['REPLICA2_ADDR'], external_state['addresses']
             assert http(url, '/api/put', {'key': 'ci', 'val': 'Windows/Linux test'})['status'] == 'OK'
-            assert http(url, '/api/get', {'key': 'ci'})['value'] == 'Windows/Linux test'
+            first_read = http(url, '/api/get', {'key': 'ci'})
+            print('External initial read: ' + json.dumps(first_read), flush=True)
+            assert first_read['value'] == 'Windows/Linux test'
+            assert first_read['source'] == 'Replica 1', first_read
             cid = command(['docker', 'compose', 'ps', '-q', 'proxy']).stdout.strip()
-            code = ("from backend.transport import tcp_rpc; "
-                    f"tcp_rpc(('{fixture_name}',9000),{{'action':'CI_OFFLINE','replica':1}})")
-            command(['docker', 'exec', cid, 'python3', '-c', code])
-            assert http(url, '/api/get', {'key': 'ci'})['source'] == 'Replica 2'
+            code = ("import json\nfrom backend.transport import tcp_rpc\n"
+                    f"result=tcp_rpc(('{fixture_name}',9000),{{'action':'CI_OFFLINE','replica':1}})\n"
+                    "print('Offline response:',json.dumps(result))\nassert result['status']=='OK'\n")
+            # stdin avoids platform-specific quoting of Python code in native docker.exe.
+            command(['docker', 'exec', '-i', cid, 'python3', '-'], input=code)
+            after_failure = http(url, '/api/get', {'key': 'ci'})
+            print('External read after outage: ' + json.dumps(after_failure), flush=True)
+            assert after_failure['source'] == 'Replica 2', after_failure
             assert http(url, '/api/delete', {'key': 'ci'})['status'] == 'OK'
             assert http(url, '/api/get', {'key': 'ci'})['status'] == 'NOT_FOUND'
             print('PASS: real BAT/command, separate storage container, PUT/GET/DELETE and failover', flush=True)
