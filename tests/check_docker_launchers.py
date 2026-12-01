@@ -119,7 +119,9 @@ def main():
 
             # Separate networked storage process outside the application container.
             network = env['COMPOSE_PROJECT_NAME'] + '_default'
+            control_port = free_port()
             command(['docker', 'run', '-d', '--name', fixture_name, '--network', network,
+                     '-p', f'127.0.0.1:{control_port}:9000',
                      '--entrypoint', 'python3', 'trackc-student3:local', '-u', '-c', FIXTURE_CODE])
             deadline = time.monotonic() + 60
             while time.monotonic() < deadline:
@@ -142,12 +144,14 @@ def main():
             print('External initial read: ' + json.dumps(first_read), flush=True)
             assert first_read['value'] == 'Windows/Linux test'
             assert first_read['source'] == 'Replica 1', first_read
-            cid = command(['docker', 'compose', 'ps', '-q', 'proxy']).stdout.strip()
-            code = ("import json\nfrom backend.transport import tcp_rpc\n"
-                    f"result=tcp_rpc(('{fixture_name}',9000),{{'action':'CI_OFFLINE','replica':1}})\n"
-                    "print('Offline response:',json.dumps(result))\nassert result['status']=='OK'\n")
-            # stdin avoids platform-specific quoting of Python code in native docker.exe.
-            command(['docker', 'exec', '-i', cid, 'python3', '-'], input=code)
+            # Control the fixture over the same real TCP protocol from the host.
+            # Acknowledgement proves the outage happened before testing failover.
+            with socket.create_connection(('127.0.0.1', control_port), timeout=15) as control:
+                control.sendall(json.dumps({'action': 'CI_OFFLINE', 'replica': 1}).encode() + b'\n')
+                with control.makefile('rb') as stream:
+                    acknowledgement = json.loads(stream.readline())
+            print('Offline response: ' + json.dumps(acknowledgement), flush=True)
+            assert acknowledgement['status'] == 'OK', acknowledgement
             after_failure = http(url, '/api/get', {'key': 'ci'})
             print('External read after outage: ' + json.dumps(after_failure), flush=True)
             assert after_failure['source'] == 'Replica 2', after_failure
