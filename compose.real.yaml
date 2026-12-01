@@ -1,0 +1,16 @@
+# Override the image's demo command: no mock servers run in this mode.
+services:
+  proxy:
+    command:
+      - "--host"
+      - "0.0.0.0"
+      - "--mode"
+      - "external"
+      - "--primary"
+      - "${PRIMARY_ADDR:-host.docker.internal:9000}"
+      - "--replica1"
+      - "${REPLICA1_ADDR:-host.docker.internal:9001}"
+      - "--replica2"
+      - "${REPLICA2_ADDR:-host.docker.internal:9002}"
+      - "--timeout"
+      - "${RPC_TIMEOUT:-1.2}"
