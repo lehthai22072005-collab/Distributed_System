@@ -341,6 +341,13 @@ Nếu Primary restart/election, SV1/SV2 phải giữ version tăng bền vững 
 
 ### Kiểm tra script macOS / Linux
 
+**Kết quả ngày 02/12/2026: cả 6 job đều đạt.** [Xem lượt kiểm tra GitHub Actions](https://github.com/lehthai22072005-collab/Distributed_System/actions/runs/46865007404), source commit `52c7526`:
+
+- 12 kiểm thử Python đạt trên mỗi môi trường: macOS Apple Silicon, macOS Intel, Windows và Ubuntu.
+- Ba script SH chạy đạt với Docker thật trên macOS Intel (Colima) và Ubuntu: đủ ba demo, external PUT/GET/DELETE, failover Replica 1 → Replica 2, stop/dọn container/network. Có kiểm tra port web tùy chọn và đường dẫn source chứa khoảng trắng.
+- Docker trên Mac Apple Silicon và thao tác GUI Docker Desktop chưa được kiểm thử trực tiếp; kiểm thử Apple Silicon ở trên là backend/HTTP Python chạy native.
+
+
 Bộ test thực thi trực tiếp cả ba file SH từ folder khác, với đường dẫn source chứa khoảng trắng. Kiểm tra build/start mock, ba demo, đổi sang external, healthcheck, PUT/GET/DELETE qua TCP tới storage fixture độc lập, ngắt Replica 1 và đọc từ Replica 2, sau cùng stop/dọn container và network. Fixture không thay thế code thật của SV1/SV2.
 
 Workflow GitHub Actions chạy kiểm thử Python trên Windows, Linux, macOS Intel và macOS Apple Silicon. Docker end-to-end chạy trên Linux và macOS Intel; macOS dùng Colima để có Docker Engine Linux thật trong máy ảo. Máy người dùng chỉ cần Docker Desktop; không cần cài Colima theo CI. Thiết lập macOS tham khảo [CI chính thức của Colima](https://github.com/abiosoft/colima/blob/main/.github/workflows/macos-integration.yml).
