@@ -1,17 +1,13 @@
-"""Run actual Windows CMD launchers, or their Docker commands on Linux.
+"""Run actual macOS/Linux shell launchers against a real Docker Engine.
 
-There is no fake docker executable: Windows tests talk to a real Linux Docker
-Engine under WSL2. Only pause/browser opening are disabled for unattended CI.
+Only browser opening is disabled for unattended CI.
 """
 from pathlib import Path
-import argparse
 import json
 import os
-import re
 import shutil
 import socket
 import subprocess
-import sys
 import tempfile
 import time
 import urllib.parse
@@ -68,12 +64,7 @@ def http(url, path, params=None):
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--windows-bat', action='store_true')
-    args = parser.parse_args()
-    if args.windows_bat and os.name != 'nt':
-        raise RuntimeError('--windows-bat requires genuine Windows CMD')
-    env = dict(os.environ, TRACKC_NONINTERACTIVE='1', TRACKC_NO_BROWSER='1',
+    env = dict(os.environ, TRACKC_NO_BROWSER='1',
                WEB_PORT=str(free_port()), COMPOSE_PROJECT_NAME='trackc-ci-' + str(os.getpid()))
     fixture_name = env['COMPOSE_PROJECT_NAME'] + '-storage'
     with tempfile.TemporaryDirectory(prefix='Track C source with spaces ') as directory:
@@ -89,25 +80,16 @@ def main():
             return result
 
         def launcher(filename):
-            if args.windows_bat:
-                # /s /c with an outer quote pair is required for paths containing spaces.
-                executable = env.get('COMSPEC', 'cmd.exe')
-                command_line = f'"{executable}" /d /s /c ""{checkout / filename}""'
-                result = subprocess.run(command_line, cwd=Path(directory), env=env, text=True,
-                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace', timeout=600)
-                print(result.stdout, end='', flush=True)
-                if result.returncode:
-                    raise RuntimeError(f'{filename} failed in Windows CMD: {result.returncode}')
-                assert 'Press any key' not in result.stdout
-            else:
-                lines = (checkout / filename).read_text().splitlines()
-                line = next(line for line in lines if line.startswith('docker compose') and
-                            (' up ' in line or ' down ' in line))
-                import shlex
-                command(shlex.split(line))
+            # Execute the script itself from another cwd, including paths with spaces.
+            result = subprocess.run(['sh', str(checkout / filename)], cwd=Path(directory),
+                                    env=env, text=True, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, encoding='utf-8', errors='replace', timeout=600)
+            print(result.stdout, end='', flush=True)
+            if result.returncode:
+                raise RuntimeError(f'{filename} failed: {result.returncode}')
 
         try:
-            launcher('run_mock.bat')
+            launcher('run_mock.sh')
             url = 'http://127.0.0.1:' + env['WEB_PORT']
             assert http(url, '/api/state')['mode'] == 'demo'
             assert command(['docker', 'compose', 'port', 'proxy', '8090']).stdout.strip().endswith(':' + env['WEB_PORT'])
@@ -115,7 +97,7 @@ def main():
                 result = http(url, f'/api/demo_test{number}', {})
                 assert result['status'] == 'OK', result
                 assert result['source'] == ('Replica 1' if number == 2 else 'Replica 2'), result
-            print('PASS: mock BAT/command, browser port, three consistency/failover demos', flush=True)
+            print('PASS: mock shell script, browser port, three consistency/failover demos', flush=True)
 
             # Separate networked storage process outside the application container.
             network = env['COMPOSE_PROJECT_NAME'] + '_default'
@@ -133,16 +115,16 @@ def main():
                 raise RuntimeError('External fixture did not start')
             for key, port in [('PRIMARY_ADDR', 9000), ('REPLICA1_ADDR', 9001), ('REPLICA2_ADDR', 9002)]:
                 env[key] = f'{fixture_name}:{port}'
-            launcher('run_real.bat')
+            launcher('run_real.sh')
             external_state = http(url, '/api/state')
             print('External endpoints: ' + json.dumps(external_state['addresses']), flush=True)
             assert external_state['mode'] == 'external'
             assert external_state['addresses']['r1'] == env['REPLICA1_ADDR'], external_state['addresses']
             assert external_state['addresses']['r2'] == env['REPLICA2_ADDR'], external_state['addresses']
-            assert http(url, '/api/put', {'key': 'ci', 'val': 'Windows/Linux test'})['status'] == 'OK'
+            assert http(url, '/api/put', {'key': 'ci', 'val': 'macOS/Linux test'})['status'] == 'OK'
             first_read = http(url, '/api/get', {'key': 'ci'})
             print('External initial read: ' + json.dumps(first_read), flush=True)
-            assert first_read['value'] == 'Windows/Linux test'
+            assert first_read['value'] == 'macOS/Linux test'
             assert first_read['source'] == 'Replica 1', first_read
             # Control the fixture over the same real TCP protocol from the host.
             # Acknowledgement proves the outage happened before testing failover.
@@ -157,18 +139,17 @@ def main():
             assert after_failure['source'] == 'Replica 2', after_failure
             assert http(url, '/api/delete', {'key': 'ci'})['status'] == 'OK'
             assert http(url, '/api/get', {'key': 'ci'})['status'] == 'NOT_FOUND'
-            print('PASS: real BAT/command, separate storage container, PUT/GET/DELETE and failover', flush=True)
+            print('PASS: real shell script, separate storage container, PUT/GET/DELETE and failover', flush=True)
 
             # The fixture is not an app service; detach it before Compose removes its network.
             command(['docker', 'rm', '-f', fixture_name])
-            launcher('stop_docker.bat')
+            launcher('stop_docker.sh')
             assert not command(['docker', 'compose', 'ps', '-a', '-q']).stdout.strip()
-            print('PASS: stop BAT/command, no application container left', flush=True)
+            print('PASS: stop shell script, no application container left', flush=True)
         finally:
             command(['docker', 'rm', '-f', fixture_name], check=False)
             command(['docker', 'compose', 'down', '--timeout', '10'], check=False)
-    print('PASS: actual Windows CMD + actual Linux Docker Engine' if args.windows_bat
-          else 'PASS: Linux Docker integration', flush=True)
+    print('PASS: actual shell scripts + actual Docker Engine on ' + os.uname().sysname, flush=True)
 
 
 if __name__ == '__main__':

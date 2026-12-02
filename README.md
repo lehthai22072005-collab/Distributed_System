@@ -1,6 +1,6 @@
 # Đồ án cuối kỳ Track C — Sinh viên 3
 
-[![Windows và Linux CI](https://github.com/lehthai22072005-collab/Distributed_System/actions/workflows/verify.yml/badge.svg)](https://github.com/lehthai22072005-collab/Distributed_System/actions/workflows/verify.yml)
+[![macOS, Linux và Windows CI](https://github.com/lehthai22072005-collab/Distributed_System/actions/workflows/verify.yml/badge.svg)](https://github.com/lehthai22072005-collab/Distributed_System/actions/workflows/verify.yml)
 
 ## Chạy bằng Docker — dành cho giảng viên tải source
 
@@ -20,20 +20,35 @@ Mở **http://localhost:8090**. Backend và frontend đã chạy chung trong con
 - Xem log: `docker compose logs -f proxy`.
 - Sau khi sửa source, chạy lại với `--build` để đóng gói phiên bản mới. Không cần giữ terminal Python bên ngoài.
 
-### Chạy bằng cách nhấp đúp trên Windows
+### Chạy nhanh trên Mac / Linux bằng file SH
 
-Mở Docker Desktop, đợi Engine sẵn sàng, giải nén đầy đủ source rồi chọn:
+**Dành cho giảng viên dùng Mac:** cài Docker Desktop đúng bản Intel hoặc Apple Silicon, mở Docker Desktop và đợi Engine sẵn sàng. Tải toàn bộ source, giải nén, mở Terminal tại folder dự án rồi chạy:
 
-| File | Công dụng |
+```sh
+sh run_mock.sh
+```
+
+Script build/chạy Docker mock ở nền, chờ healthcheck rồi tự mở **http://localhost:8090** trên Mac. Không cần chạy frontend riêng hoặc cài Python trên máy. Để đổi chế độ hay dừng:
+
+| Lệnh | Công dụng |
 |---|---|
-| `run_mock.bat` | Build và chạy Docker mock ở nền; chờ healthcheck rồi tự mở trình duyệt. |
-| `run_real.bat` | Build và chạy Docker external ở nền; tự mở web để nhập IP:port SV1/SV2. |
-| `stop_docker.bat` | Dừng và xóa container/network Compose của đồ án. Giữ image để lần chạy sau dùng lại. |
-| `open_localhost.html` | Nhấp đúp để trình duyệt chuyển ngay tới `http://localhost:8090`. Chạy Docker trước. |
+| `sh run_mock.sh` | Chạy mock với Primary và hai Replica giả lập; thử ba demo. |
+| `sh run_real.sh` | Chạy external; nhập IP:port server SV1/SV2 trên giao diện rồi Lưu. |
+| `sh stop_docker.sh` | Dừng và xóa container/network của đồ án, giữ image đã build. |
+| Mở `open_localhost.html` | Chuyển trình duyệt đến localhost:8090; chạy Docker trước. |
 
-BAT tự chuyển tới folder source, kiểm tra Docker/Compose/Engine và giữ cửa sổ thông báo để đọc lỗi nếu khởi động thất bại. Các file start dùng `-d --wait`: đóng cửa sổ BAT sau khi thành công thì container vẫn chạy; dùng `stop_docker.bat` khi dùng xong. Khi đổi mock/real, Compose tự tạo lại service proxy theo chế độ mới, trạng thái RAM bắt đầu lại.
+Nếu folder có khoảng trắng, ví dụ sau vẫn chạy được:
 
-Nếu `.env` có `WEB_PORT` khác 8090, BAT tự đọc port được publish và mở đúng địa chỉ. File HTML mở nhanh luôn dùng port mặc định 8090; dùng địa chỉ do BAT mở nếu đã đổi port. BAT là tiện ích Windows; Linux/macOS dùng các lệnh Compose ở trên.
+```sh
+cd "$HOME/Downloads/Distributed System"
+sh run_mock.sh
+```
+
+Có thể chạy `sh /duong/dan/toi/Distributed_System/run_mock.sh` từ folder khác; script tự chuyển về folder source. Dùng `sh` không cần cấp quyền executable sau khi giải nén ZIP. Nếu muốn chạy `./run_mock.sh`, cấp quyền bằng `chmod +x run_mock.sh run_real.sh stop_docker.sh` trước.
+
+Các file start dùng `-d --wait`: sau khi thành công, đóng Terminal thì container vẫn chạy. Dùng `sh stop_docker.sh` khi dùng xong. Chuyển mock/real sẽ tạo lại container, trạng thái RAM bắt đầu lại. Nếu khởi động lỗi, script báo lỗi trong Terminal và trả exit code khác 0.
+
+Nếu `.env` có `WEB_PORT` khác 8090, script tự đọc port được publish và mở đúng địa chỉ. File HTML mở nhanh luôn dùng 8090; dùng địa chỉ do script in nếu đã đổi port. Trên Linux, script mở trình duyệt nếu có `xdg-open`; vẫn in URL để mở thủ công. File `.bat` đã được thay bằng `.sh`; Windows có thể dùng các lệnh Docker Compose trực tiếp trong PowerShell/CMD.
 
 ### Docker chạy với server thật của SV1/SV2
 
@@ -64,7 +79,7 @@ Nếu port web 8090 đang bận, tạo file `.env` tại folder dự án có dò
 
 Mock/session/cache vẫn ở RAM, mất khi container restart; Docker không biến mock thành kho lưu trữ bền vững. Phần persistence của cụm thật thuộc SV1/SV2.
 
-Các file BAT bên dưới dùng cho Windows với Docker Desktop. Trên Linux/macOS dùng lệnh Docker Compose; nếu không dùng Docker thì chạy Python trực tiếp. Source phải được tải **đầy đủ folder**, bao gồm các file Docker (kể cả `.dockerignore`).
+Các file SH dùng cho macOS/Linux với Docker Desktop hoặc Docker Engine. Trên Windows dùng lệnh Docker Compose; nếu không dùng Docker thì chạy Python trực tiếp. Source phải được tải **đầy đủ folder**, bao gồm các file Docker (kể cả `.dockerignore`).
 
 Tài liệu chính thức: [Docker Compose networking](https://docs.docker.com/compose/how-tos/networking/), [Python Official Image](https://hub.docker.com/_/python).
 
@@ -99,9 +114,9 @@ python3 final_trackC_student3.py --port 8091 --primary 127.0.0.1:9100 --replica1
 ```text
 Distributed_System/
 ├── final_trackC_student3.py   # Điểm chạy, gọi main()
-├── run_mock.bat              # Windows: Docker mock, chờ sẵn sàng, mở web
-├── run_real.bat              # Windows: Docker real, chờ sẵn sàng, mở web
-├── stop_docker.bat           # Windows: dừng container/network của đồ án
+├── run_mock.sh               # Mac/Linux: Docker mock, chờ sẵn sàng, mở web
+├── run_real.sh               # Mac/Linux: Docker real, chờ sẵn sàng, mở web
+├── stop_docker.sh            # Mac/Linux: dừng container/network của đồ án
 ├── open_localhost.html       # Mở nhanh http://localhost:8090
 ├── Dockerfile                # Đóng gói Python + source + giao diện
 ├── compose.yaml              # Một lệnh chạy Docker mock
@@ -118,7 +133,7 @@ Distributed_System/
 │   ├── demo_scenarios.py     # Ba tình huống demo RYW / MR / Failover
 │   └── __init__.py
 ├── .github/workflows/
-│   └── verify.yml            # CI: Python Windows/Linux và Docker thật
+│   └── verify.yml            # CI: Python Mac/Linux/Windows, Docker Mac/Linux
 ├── tests/
 │   ├── test_proxy.py         # 12 kiểm thử hồi quy backend/HTTP
 │   └── check_docker_launchers.py # Kiểm tra mock/real/stop và TCP failover
@@ -324,33 +339,26 @@ Nếu Primary restart/election, SV1/SV2 phải giữ version tăng bền vững 
 - `docker compose stop` gửi SIGTERM; ứng dụng dọn server và thoát exit code 0. Đã dọn container/network chạy thử, giữ image đã build để lần chạy sau nhanh hơn.
 - Kiểm tra trên Docker Engine Linux tại máy hiện tại. Chưa xác nhận kết nối với code thật của SV1/SV2; hai bên vẫn cần thống nhất giao thức và mở đúng port LAN.
 
-### Kiểm tra các tiện ích Windows
+### Kiểm tra script macOS / Linux
 
-Đã thực thi **cả ba BAT trực tiếp bằng Windows CMD trên GitHub Actions Windows Server 2025**, dùng Docker Engine Linux thật chạy trong WSL2. [Lượt kiểm tra đạt ngày 01/12/2026](https://github.com/lehthai22072005-collab/Distributed_System/actions/runs/46612943309) chạy source commit `56b4bc1` và có cả bốn job đạt:
+Bộ test thực thi trực tiếp cả ba file SH từ folder khác, với đường dẫn source chứa khoảng trắng. Kiểm tra build/start mock, ba demo, đổi sang external, healthcheck, PUT/GET/DELETE qua TCP tới storage fixture độc lập, ngắt Replica 1 và đọc từ Replica 2, sau cùng stop/dọn container và network. Fixture không thay thế code thật của SV1/SV2.
 
-- 12 kiểm thử Python trên Windows; 12 kiểm thử tương tự trên Ubuntu.
-- Docker end-to-end trên Ubuntu.
-- Windows CMD chạy `run_mock.bat`, `run_real.bat`, `stop_docker.bat` từ source có đường dẫn chứa khoảng trắng. Mock chạy đủ ba demo; real dùng storage fixture độc lập qua TCP, PUT/GET/DELETE và đọc từ Replica 2 sau khi Replica 1 bị ngắt. Sau cùng BAT stop dọn container/network thành công.
-
-Các BAT giữ CRLF, không BOM. File `open_localhost.html` đã được kiểm tra mở bằng Chromium từ đường dẫn local và chuyển đến dashboard Docker ở localhost:8090 trên Linux. CI Windows bỏ thao tác mở cửa sổ trình duyệt và chờ nhấn phím để chạy tự động; chưa kiểm thử thao tác nhấp đúp hay giao diện Docker Desktop trên Windows 10/11. Đây là kiểm tra Windows CMD + WSL2 + Docker thật, chưa phải kiểm tra ghép với code thật của SV1/SV2.
-
+Workflow GitHub Actions chạy kiểm thử Python trên Windows, Linux, macOS Intel và macOS Apple Silicon. Docker end-to-end chạy trên Linux và macOS Intel; macOS dùng Colima để có Docker Engine Linux thật trong máy ảo. Máy người dùng chỉ cần Docker Desktop; không cần cài Colima theo CI. Thiết lập macOS tham khảo [CI chính thức của Colima](https://github.com/abiosoft/colima/blob/main/.github/workflows/macos-integration.yml).
 
 ### Tự chạy kiểm thử
 
 Nếu đã cài Python 3.12, chạy 12 kiểm thử hồi quy (không cần thư viện ngoài):
 
-```bash
-python -B -m unittest discover -s tests -p test_proxy.py -v
+```sh
+python3 -B -m unittest discover -s tests -p test_proxy.py -v
 ```
 
-Trên Linux, dùng `python3` nếu không có lệnh `python`.
+Windows dùng `python` hoặc `py -3.12` thay cho `python3` nếu cần.
 
-Kiểm tra Docker từ đầu đến cuối trên Windows, khi Docker Engine Linux đã sẵn sàng:
+Kiểm tra Docker từ đầu đến cuối trên Mac / Linux, khi Docker Engine đã sẵn sàng:
 
-```bat
-python -B tests/check_docker_launchers.py --windows-bat
+```sh
+python3 -B tests/check_docker_launchers.py
 ```
 
-Trên Linux, bỏ `--windows-bat`. Script tạo bản source tạm trong đường dẫn có khoảng trắng, dùng port riêng, build/chạy mock, thử ba demo, đổi sang external kết nối storage fixture riêng qua TCP, thử PUT/GET/DELETE và ngắt Replica 1 để kiểm tra chuyển Replica 2, rồi dừng/dọn container của bài test. Đây là fixture kiểm thử, không thay thế code SV1/SV2. Windows thực thi trực tiếp cả ba BAT bằng CMD; Linux chạy các lệnh Compose trích từ BAT.
-
-CI chỉ đặt `TRACKC_NONINTERACTIVE=1` và `TRACKC_NO_BROWSER=1` để bỏ thao tác chờ nhấn phím/mở cửa sổ trình duyệt. Docker Engine, build image, container, HTTP và TCP vẫn chạy thật. Người dùng nhấp đúp BAT bình thường không cần đặt các biến này.
+CI chỉ đặt `TRACKC_NO_BROWSER=1` để bỏ mở cửa sổ trình duyệt. Docker Engine, build image, container, HTTP và TCP vẫn chạy thật. Người dùng bình thường không cần đặt biến này. Thao tác nhấp GUI Docker Desktop không nằm trong kiểm thử tự động.

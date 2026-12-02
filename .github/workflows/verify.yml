@@ -1,4 +1,4 @@
-name: Verify Track C on Windows and Linux
+name: Verify Track C on macOS, Linux and Windows
 
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025]
+        os: [ubuntu-24.04, windows-2025, macos-15, macos-15-intel]
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUTF8: "1"
@@ -38,12 +38,13 @@ jobs:
           persist-credentials: false
       - run: python3 -B tests/check_docker_launchers.py
 
-  windows-bat-docker:
-    name: Windows CMD BAT + real Linux Docker via WSL2
-    runs-on: windows-2025
-    timeout-minutes: 35
+  docker-macos:
+    name: macOS shell scripts + real Docker via Colima
+    runs-on: macos-15-intel
+    timeout-minutes: 25
     env:
-      DOCKER_HOST: tcp://127.0.0.1:23750
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_UPGRADE: "1"
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUTF8: "1"
     steps:
@@ -53,57 +54,17 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
-      - name: Install a real WSL2 Linux distribution
-        uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7
-        with:
-          distribution: Ubuntu-24.04
-          wsl-version: 2
-          use-cache: false
-          additional-packages: docker.io curl
-      - name: Start the Linux Docker Engine inside WSL2
-        shell: wsl-bash {0}
+      - name: Install a real Docker runtime for macOS
         run: |
-          if [ -d /run/systemd/system ]; then
-            systemctl stop docker.socket docker.service || true
-          else
-            service docker stop || true
-          fi
-          nohup dockerd --host=unix:///var/run/docker.sock --host=tcp://127.0.0.1:23750 --tls=false > /tmp/trackc-dockerd.log 2>&1 < /dev/null &
-          for attempt in $(seq 1 120); do
-            if curl --fail --silent http://127.0.0.1:23750/_ping; then
-              exit 0
-            fi
-            sleep 1
-          done
-          cat /tmp/trackc-dockerd.log
-          exit 1
-      - name: Keep WSL2 running and verify Windows Docker CLI reaches Linux Engine
-        shell: pwsh
-        run: |
-          Start-Process wsl.exe -ArgumentList '-d','Ubuntu-24.04','-u','root','--','sleep','infinity' -WindowStyle Hidden
-          $deadline = (Get-Date).AddSeconds(120)
-          do {
-            docker info --format '{{.OSType}}'
-            if ($LASTEXITCODE -eq 0) { break }
-            Start-Sleep -Seconds 2
-          } while ((Get-Date) -lt $deadline)
-          if ($LASTEXITCODE -ne 0) { throw 'Windows Docker CLI cannot reach WSL2 Docker Engine' }
-          $osType = docker info --format '{{.OSType}}'
-          if ($osType -ne 'linux') { throw "Expected Linux Engine; got $osType" }
+          brew install colima docker docker-compose docker-buildx
+          mkdir -p "$HOME/.docker/cli-plugins"
+          ln -sfn "$(brew --prefix docker-compose)/bin/docker-compose" "$HOME/.docker/cli-plugins/docker-compose"
+          ln -sfn "$(brew --prefix docker-buildx)/bin/docker-buildx" "$HOME/.docker/cli-plugins/docker-buildx"
+          colima start --cpu 2 --memory 4 --disk 12 --vm-type vz --mount-type virtiofs
           docker version
           docker compose version
-      - name: Run all three BAT files in actual Windows CMD
-        shell: pwsh
-        run: python -B tests/check_docker_launchers.py --windows-bat
-      - name: Collect WSL2 engine log
+      - name: Execute mock, real and stop shell scripts on macOS
+        run: python -B tests/check_docker_launchers.py
+      - name: Stop the test VM
         if: always()
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force artifacts | Out-Null
-          wsl -d Ubuntu-24.04 -u root -- cat /tmp/trackc-dockerd.log | Out-File -Encoding utf8 artifacts/wsl-dockerd.log
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: windows-wsl2-engine-log
-          path: artifacts/
-          if-no-files-found: ignore
+        run: colima stop || true

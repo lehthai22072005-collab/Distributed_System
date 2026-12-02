@@ -1,5 +1,6 @@
-*.bat text eol=crlf
+*.sh text eol=lf
 *.py text eol=lf
 *.html text eol=lf
 *.yaml text eol=lf
 Dockerfile text eol=lf
+*.yml text eol=lf
